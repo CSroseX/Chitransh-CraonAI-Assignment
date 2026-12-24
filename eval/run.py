@@ -49,6 +49,9 @@ CASES = [
     ("not in the files: weather", False, [("What was the weather during the meeting?", "unknown", [], [])]),
     ("not in the files: warranty", True, [("How long is the lamp's warranty?", "unknown", [], [])]),
     ("not in the files: general knowledge", True, [("Who is the president of France?", "unknown", [], [])]),
+    ("broad question", True, [
+        ("what is the data about", "answer", ["lamp", "meeting", "checklist", "receipt"], [(MEETING, None, None), (DEMO, None, None), (RECEIPT, None, None), (CHECKLIST, None, None)]),
+    ]),
     ("too vague", True, [("What about the other one?", "clarify", [], [])]),
     ("approval, then declined", True, [
         (f"Delete {CHECKLIST}", "approval", [], []),

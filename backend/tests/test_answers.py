@@ -61,6 +61,16 @@ def test_a_false_source_next_to_a_real_one_is_removed(app, boat):  # R1
     assert "50" not in reply["text"]
 
 
+def test_a_broad_question_can_cite_a_whole_file(app, boat):
+    file = boat
+    app.gemini.agent = lambda call: step("answer", text="One picture [F1]. Not a file [F9].")
+    reply = app.ask(app.conversation(), "What is the data about?", file)
+    assert reply["outcome"] == "answer"
+    [source] = reply["citations"]
+    assert source["file_id"] == file["id"] and source["text"]
+    assert "F1" not in reply["text"] and "F9" not in reply["text"]
+
+
 def test_dont_know_and_clarify_are_separate_outcomes(app, boat):  # U6, U7, U8
     file, chat = boat, app.conversation()
     app.gemini.agent = lambda call: step("unknown", text="The price is not shown.")

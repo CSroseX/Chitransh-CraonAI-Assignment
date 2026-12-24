@@ -9,7 +9,7 @@ Pick images, videos and audio files on your computer, ask questions about them, 
 - Files and chats stay on your computer and survive a restart
 - Other AI tools can use it through MCP
 
-**[Evals](#evals-accuracy-and-speed): 19 of 19 passed, median reply 1.1 seconds** | [Architecture](#how-it-works) | [Tests](#tests) | [Decisions](DECISIONS.md)
+**[Evals](#evals-accuracy-and-speed): 20 of 20 passed, median reply 1.1 seconds** | [Architecture](#how-it-works) | [Tests](#tests) | [Decisions](DECISIONS.md)
 
 ## Run it
 
@@ -25,7 +25,7 @@ Open http://localhost:3000, paste your key and add some files. The first start d
 
 ## Evals: accuracy and speed
 
-The evals ask the running app real questions about sample files and score every answer. **Latest run: 19 of 19 passed, median reply time 1.1 seconds.**
+The evals ask the running app real questions about sample files and score every answer. **Latest run: 20 of 20 passed, median reply time 1.1 seconds.**
 
 Four small sample files are in [`eval/samples`](eval/samples):
 
@@ -46,23 +46,24 @@ It takes under a minute and costs a few cents. A step passes only if the outcome
 
 | Latest run | Result |
 |---|---|
-| Steps passed | **19 of 19** |
-| Reply time | **median 1.1s**, slowest 1.5s |
+| Steps passed | **20 of 20** |
+| Reply time | **median 1.1s**, slowest 2.8s |
 
 | Question | What it checks | Result | Time |
 |---|---|---|---|
 | Why was the Orion launch moved, and to which date? | speech | pass | 1.1s |
-| Was there any alarm in the meeting, and what was it for? | other sounds | pass | 1.1s |
-| How much did the bagel cost, and what was the total on the receipt? | text in an image | pass | 1.2s |
-| What is the lamp's order code and price? | video, on screen | pass | 1.1s |
-| What was on screen just before that? | follow-up | pass | 1.5s |
-| How much does the lamp weigh, and is it waterproof? | video, spoken | pass | 1.1s |
-| Does the launch checklist agree with what the meeting said about the battery? | across files | pass | 1.3s |
+| Was there any alarm in the meeting, and what was it for? | other sounds | pass | 0.8s |
+| How much did the bagel cost, and what was the total on the receipt? | text in an image | pass | 1.4s |
+| What is the lamp's order code and price? | video, on screen | pass | 0.8s |
+| What was on screen just before that? | follow-up | pass | 1.4s |
+| How much does the lamp weigh, and is it waterproof? | video, spoken | pass | 0.8s |
+| Does the launch checklist agree with what the meeting said about the battery? | across files | pass | 0.8s |
+| what is the data about | all files at once | pass | 2.8s |
 | How long is the lamp's warranty? | not in the files | pass | 1.1s |
 
-[All 19 steps are here](eval/RESULTS.md). In the first run, all four files were ready to ask about 11 seconds after upload.
+[All 20 steps are here](eval/RESULTS.md). In the first run, all four files were ready to ask about 11 seconds after upload.
 
-**How far to trust this:** the first run scored 16 of 19. Two misses were mistakes in the eval, now corrected: it rejected "March the 14th", and one question asked about something the picture doesn't say. The third was a real partial answer that reported only half of the narrator's words. It passed the second time without a change, so it can vary. The files are also short and simple, so this doesn't show how accurate the app is on long or messy recordings.
+**How far to trust this:** the first run scored 16 of 19. Two misses were mistakes in the eval, now corrected: it rejected "March the 14th", and one question asked about something the picture doesn't say. The third was a real partial answer that reported only half of the narrator's words. It passed the second time without a change, so it can vary. Later, a broad question about all the files was sometimes wrongly answered with "not found". That is fixed, and the question is now part of the evals. The files are also short and simple, so this doesn't show how accurate the app is on long or messy recordings.
 
 ## How it works
 
@@ -110,7 +111,7 @@ MCP clients can't approve anything. They are told to send the user to the web ap
 
 ## Tests
 
-77 tests use a fake model, so they need no key. They cover files, answers, approval, access from other websites and the key, including a search for it in replies, logs, the database, Redis and stored files. With the app running:
+78 tests use a fake model, so they need no key. They cover files, answers, approval, access from other websites and the key, including a search for it in replies, logs, the database, Redis and stored files. With the app running:
 
 ```sh
 docker compose -f backend/tests/compose.yml run --rm tests

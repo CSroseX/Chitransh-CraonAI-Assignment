@@ -80,7 +80,7 @@ We combine search by meaning and search by exact words, which catches names, num
 **Trade-off:** a larger image than plain MongoDB, and one meant for local use rather than production hosting.
 
 ### 5. Citations are enforced in code
-Citations that don't match retrieved evidence are removed. An answer left with none is retried once, then becomes "I don't know". Clarifying questions and "I don't know" don't need a citation.
+Citations that don't match retrieved evidence are removed. An answer about what a whole file is about cites that file. An answer left with none is retried once, then becomes "I don't know". Clarifying questions and "I don't know" don't need a citation.
 
 ### 6. Approval is tied to one exact action
 Deleting media and looking closely at more than one minute of a file for one question, in one look or several, need approval. LangGraph pauses the run and saves it in MongoDB. An approval covers that action and those files only, works once, and survives a restart. Typing "yes" in the chat does not count; the user must use the approval control. Asking something else cancels the request.
@@ -110,7 +110,7 @@ Text found inside media is treated as evidence, never as instructions.
 ## Testing and evaluation
 
 - **Tests** cover logic such as citation checks, approvals and file validation. They need no API key.
-- **The eval** runs 19 fixed steps on a few sample files against the running app. It covers speech, other sounds, images, video, questions across files, follow-ups, missing facts, clarification and approval.
+- **The eval** runs 20 fixed steps on a few sample files against the running app. It covers speech, other sounds, images, video, questions across files, follow-ups, missing facts, clarification and approval.
 - **Scoring uses fixed rules**, not another model: right outcome, right facts, right citation and time taken.
 - **Two of the four sample files were never used while building the app.** Questions about them are reported separately.
 - Failures are published with the results.

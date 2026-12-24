@@ -57,6 +57,8 @@ Rules for answers:
 - Use only the evidence. Never use outside knowledge or guesses for facts about the files.
 - After each fact, cite its evidence like this: [E3]. Cite several as [E3][E5]. Cite every file
   you rely on. Cite the most specific evidence.
+- When you say what a whole file is about, its summary is the evidence. Cite the file, like [F2].
+  A broad question about all the files is answered this way, with one citation for each file.
 - Start with the direct answer. Use 1 to 3 short sentences unless the user asks for more.
 - Call files by name, never F1. Do not mention evidence numbers except inside citations.
 - Give times as m:ss. Evidence covers a range, so say "around" for the time of a single event.
@@ -76,7 +78,7 @@ For each numbered input that helps answer the question, return its number and wh
 Copy text exactly. Give an exact count only if you are certain, otherwise say "at least" or "about".
 If an input does not help, leave it out. Return no items if none help."""
 
-CITATION = re.compile(r"\[\s*E\d+(?:\s*,\s*E\d+)*\s*\]")
+CITATION = re.compile(r"\[\s*[EF]\d+(?:\s*,\s*[EF]\d+)*\s*\]")
 
 
 class Step(BaseModel):
@@ -322,12 +324,14 @@ class Agent:
         if step["action"] == "clarify" and step["text"].strip():
             return {"result": _result("clarify", remove_citations(step["text"]))}
         if step["action"] == "answer":
-            text, citations = resolve_citations(step["text"], state["evidence"])
+            text, citations = resolve_citations(step["text"], state["evidence"], state["files"])
             if citations:
                 return {"result": _result("answer", text, citations)}
             if not state["asked_for_citation"]:
                 note = (
-                    "answer: rejected, because it cited no valid evidence. Cite it, or use unknown"
+                    "answer: rejected, because it cited no valid evidence. "
+                    "Cite evidence like [E3], "
+                    "or a file summary like [F2], after each fact. Use unknown if neither helps"
                 )
                 return {"asked_for_citation": True, "log": [*state["log"], note]}
         text = remove_citations(step["text"]) if step["action"] == "unknown" else ""
@@ -461,17 +465,30 @@ def remove_citations(text: str) -> str:
     return re.sub(r"\s+([.,;:!?])", r"\1", CITATION.sub("", text)).strip()
 
 
-def resolve_citations(text: str, evidence: list[dict]) -> tuple[str, list[dict]]:
+def _whole_file(file: dict) -> dict:
+    return {
+        "_id": f"file:{file['_id']}",
+        "file_id": file["_id"],
+        "file_name": file["name"],
+        "kind": file["kind"],
+        "start": 0 if file["duration"] else None,
+        "end": file["duration"],
+        "text": file["summary"],
+    }
+
+
+def resolve_citations(text: str, evidence: list[dict], files: list[dict]) -> tuple[str, list[dict]]:
     numbers: dict[str, int] = {}
     citations: list[dict] = []
 
     def replace(match: re.Match) -> str:
         marks = []
-        for reference in re.findall(r"\d+", match[0]):
-            position = int(reference) - 1
-            if not 0 <= position < len(evidence):
+        for letter, digits in re.findall(r"([EF])(\d+)", match[0]):
+            position = int(digits) - 1
+            source = evidence if letter == "E" else files[:MAX_FILES_IN_PROMPT]
+            if not 0 <= position < len(source):
                 continue
-            moment = evidence[position]
+            moment = source[position] if letter == "E" else _whole_file(source[position])
             if moment["_id"] not in numbers:
                 numbers[moment["_id"]] = len(numbers) + 1
                 fields = ("file_id", "file_name", "kind", "start", "end", "text")
