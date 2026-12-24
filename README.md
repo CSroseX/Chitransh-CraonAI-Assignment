@@ -14,11 +14,51 @@ Pick images, videos and audio files on your computer, ask questions about them, 
 You need Docker and a [Gemini API key](https://aistudio.google.com/apikey).
 
 ```sh
-cp .env.example .env      # then put your key in .env
 docker compose up --build
 ```
 
-Open http://localhost:3000. The first start downloads a few images, so it takes some minutes. Sample files to try are in `eval/samples`.
+Open http://localhost:3000, paste your key and add some files. The first start downloads a few images, so it takes some minutes.
+
+**What happens to your key:** it is checked with Google, then kept in an in-memory volume shared by the API and the worker. The app never writes it to disk or logs, never sends it back to the browser, and sends it only to Google. You may need to paste it again after a restart. To keep a key across restarts, copy `.env.example` to `.env` and put it there instead. Git ignores that file.
+
+## Does it work? Accuracy and speed
+
+Four small sample files are in [`eval/samples`](eval/samples):
+
+| File | What is in it |
+|---|---|
+| `meeting.mp3` | 37 seconds: a short project meeting, interrupted by a fire alarm test |
+| `product-demo.mp4` | 24 seconds: three slides about a lamp, with a narrator who says things the slides don't |
+| `receipt.png` | A cafe receipt |
+| `checklist.png` | A launch checklist, partly done |
+
+With the app running, this command adds the files, asks the questions with real model calls and scores the replies:
+
+```sh
+docker compose run --rm eval
+```
+
+It takes under a minute and costs a few cents. A step passes only if the outcome is right, the expected facts are in the reply, and the citation points to the right file and time. The scoring uses fixed rules, not another model.
+
+| Latest run | Result |
+|---|---|
+| Steps passed | **19 of 19** |
+| Reply time | **median 1.1s**, slowest 1.5s |
+
+| Question | What it checks | Result | Time |
+|---|---|---|---|
+| Why was the Orion launch moved, and to which date? | speech | pass | 1.1s |
+| Was there any alarm in the meeting, and what was it for? | other sounds | pass | 1.1s |
+| How much did the bagel cost, and what was the total on the receipt? | text in an image | pass | 1.2s |
+| What is the lamp's order code and price? | video, on screen | pass | 1.1s |
+| What was on screen just before that? | follow-up | pass | 1.5s |
+| How much does the lamp weigh, and is it waterproof? | video, spoken | pass | 1.1s |
+| Does the launch checklist agree with what the meeting said about the battery? | across files | pass | 1.3s |
+| How long is the lamp's warranty? | not in the files | pass | 1.1s |
+
+[All 19 steps are here](eval/RESULTS.md). In the first run, all four files were ready to ask about 11 seconds after upload.
+
+**How far to trust this:** the first run scored 16 of 19. Two misses were mistakes in the eval, now corrected: it rejected "March the 14th", and one question asked about something the picture doesn't say. The third was a real partial answer that reported only half of the narrator's words. It passed the second time without a change, so it can vary. The files are also short and simple, so this doesn't show how accurate the app is on long or messy recordings.
 
 ## How it works
 
@@ -64,22 +104,17 @@ claude mcp add --transport http media http://localhost:8000/mcp
 
 MCP clients can't approve anything. They are told to send the user to the web app.
 
-## Tests and evaluation
+## Tests
 
-Both run while the app is running:
+77 tests use a fake model, so they need no key. They cover files, answers, approval, access from other websites and the key, including a search for it in replies, logs, the database, Redis and stored files. With the app running:
 
 ```sh
-docker compose -f backend/tests/compose.yml run --rm tests   # 73 tests, about 2 minutes, no model calls
-docker compose run --rm eval                                 # real model calls, a few cents
+docker compose -f backend/tests/compose.yml run --rm tests
 ```
-
-The latest [eval run](eval/RESULTS.md) passed **19 of 19** steps, with a **median reply time of 1.1 seconds**. They cover speech, other sounds, images, video, questions across files, follow-ups, missing facts, a vague question and approval. Scoring uses fixed rules: the outcome, the facts, and whether the citation points to the right file and time.
-
-The first run scored 16 of 19. Two misses were mistakes in the eval itself: it rejected "March the 14th", and one question asked about something the picture doesn't say. The third was a real partial answer, where the narrator's words were only half reported. It passed in the second run without a change, so expect that question to vary. The sample files are short and simple, so this shows that the parts work together, not how accurate the app is on long or messy recordings.
 
 ## Known limits
 
-- **There is no login.** The app only listens on this computer and refuses requests from other websites, but other programs on the computer can use its API.
+- **There is no login.** The app only listens on this computer and refuses requests from other websites, but other programs on the computer can use its API, and so your key, while it runs. They cannot read the key through it.
 - **Counting repeated sounds is unreliable.** The model counted 4 to 6 beeps where there were 8.
 - **A citation is as exact as its moment:** 4 to 12 seconds for sound, about 2 seconds for a short video.
 - **Limits:** 500 MB and 2 hours per file.

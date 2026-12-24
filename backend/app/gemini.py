@@ -7,11 +7,13 @@ import logging
 import httpx2
 from google import genai
 from google.genai import errors, types
+from google.genai.client import AsyncClient
 from pydantic import BaseModel, ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.config import Settings
+from app.key import current_key
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +43,21 @@ class Gemini:
     def __init__(self, settings: Settings, redis: Redis, parallel_calls: int = 6):
         self._settings = settings
         self._redis = redis
-        self._client = genai.Client(api_key=settings.gemini_api_key.get_secret_value()).aio
+        self._clients: dict[str, AsyncClient] = {}
         self._slots = asyncio.Semaphore(parallel_calls)
 
     async def close(self) -> None:
-        await self._client.aclose()
+        for client in self._clients.values():
+            await client.aclose()
+
+    @property
+    def _client(self) -> AsyncClient:
+        key, _ = current_key(self._settings)
+        if not key:
+            raise ModelRejected("There is no Gemini API key yet")
+        if key not in self._clients:
+            self._clients[key] = genai.Client(api_key=key).aio
+        return self._clients[key]
 
     async def generate[T: BaseModel](
         self,

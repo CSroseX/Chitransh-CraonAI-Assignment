@@ -4,12 +4,15 @@ name: media-assistant
 x-backend: &backend
   build: ./backend
   image: media-assistant-backend
-  env_file: .env
+  env_file:
+    - path: .env
+      required: false
   environment:
     MONGODB_URL: mongodb://mongo:27017/?directConnection=true
     REDIS_URL: redis://redis:6379/0
   volumes:
     - media-data:/data
+    - key-memory:/run/key
   depends_on:
     mongo:
       condition: service_healthy
@@ -75,6 +78,11 @@ services:
     restart: unless-stopped
 
 volumes:
+  key-memory:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,uid=1000,mode=700
   media-data:
   mongo-data:
   mongo-config:

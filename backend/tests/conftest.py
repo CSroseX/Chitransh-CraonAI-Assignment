@@ -33,6 +33,7 @@ class App:
             "GEMINI_FALLBACK_MODEL": "gemini-3.1-flash-lite",
             "MONGODB_DATABASE": self.database,
             "DATA_DIR": str(folder / "data"),
+            "KEY_FILE": str(folder / "memory" / "gemini"),
             "MAX_FILE_MB": "5",
             "MAX_DURATION_MINUTES": "11",
         }

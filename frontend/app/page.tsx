@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Chat } from "@/components/Chat";
 import { Close } from "@/components/Close";
+import { KeyForm } from "@/components/KeyForm";
 import { Library } from "@/components/Library";
 import { Viewer, type View } from "@/components/Viewer";
 import * as api from "@/lib/api";
@@ -19,6 +20,8 @@ export default function Page() {
   const [uploading, setUploading] = useState(false);
   const [offline, setOffline] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [key, setKey] = useState<api.KeySource | undefined>(undefined);
+  const [editingKey, setEditingKey] = useState(false);
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
@@ -31,7 +34,9 @@ export default function Page() {
 
   const refreshFiles = useCallback(async () => {
     try {
-      setFiles(await api.listFiles());
+      const [list, source] = await Promise.all([api.listFiles(), api.keySource()]);
+      setFiles(list);
+      setKey(source);
       setLoaded(true);
       setOffline(false);
     } catch {
@@ -206,6 +211,7 @@ export default function Page() {
           excluded={excluded}
           notices={notices}
           uploading={uploading}
+          locked={key === null}
           openId={view?.file.id}
           onUpload={upload}
           onToggle={(id) =>
@@ -241,8 +247,26 @@ export default function Page() {
             </ul>
           </section>
         )}
+        {key && (
+          <p className="key-status">
+            <span>{key === "app" ? "Using your Gemini key" : "Using the key from .env"}</span>
+            <button className="text" onClick={() => setEditingKey(true)}>
+              Change
+            </button>
+          </p>
+        )}
         <p className="watermark">Chitransh -CraonAI- Assignment</p>
       </nav>
+      {key === null || editingKey ? (
+        <KeyForm
+          source={key ?? null}
+          onChange={(source) => {
+            setKey(source);
+            setEditingKey(false);
+          }}
+          onCancel={() => setEditingKey(false)}
+        />
+      ) : (
       <Chat
         messages={messages}
         step={step}
@@ -254,6 +278,7 @@ export default function Page() {
         onDecide={decide}
         onCite={cite}
       />
+      )}
       <Viewer view={view} moments={moments} onCite={cite} onClose={() => setView(null)} />
     </div>
   );

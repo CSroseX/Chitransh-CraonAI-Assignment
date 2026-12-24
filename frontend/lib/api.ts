@@ -64,6 +64,14 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+export type KeySource = "app" | "env" | null;
+
+export const keySource = async (): Promise<KeySource> => (await (await request("/key")).json()).source;
+export const saveKey = async (key: string): Promise<KeySource> =>
+  (await (await request("/key", { ...json({ key }), method: "PUT" })).json()).source;
+export const removeKey = async (): Promise<KeySource> =>
+  (await (await request("/key", { method: "DELETE" })).json()).source;
+
 export const listFiles = async (): Promise<MediaFile[]> => (await request("/files")).json();
 export const listConversations = async (): Promise<Conversation[]> => (await request("/conversations")).json();
 export const listMessages = async (id: string): Promise<Message[]> => (await request(`/conversations/${id}`)).json();

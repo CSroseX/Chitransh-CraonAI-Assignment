@@ -91,6 +91,11 @@ The server offers four tools: list media, search, read and ask. If a question le
 ### 8. Redis handles short-lived work
 Redis wakes the worker, holds live progress, a lock so each conversation has one answer running at a time, and a cache. Anything that must last is stored in MongoDB, including the list of files waiting to be processed, so losing Redis never loses a job.
 
+### 9. The Gemini key can be pasted in the app
+Anyone can start without editing a file. The key is checked with Google first, then kept in an in-memory volume that only the API and the worker share. We did not use Redis or MongoDB for this, because both save to disk. The API reports only whether a key is set, never the key.
+
+**Trade-off:** the key may be lost on a restart. A key in `.env` survives one, but sits in a plain file.
+
 ## Edge cases to handle
 
 | Area | Cases |

@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from langgraph.checkpoint.mongodb import MongoDBSaver
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from pymongo import MongoClient
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -21,6 +22,7 @@ from app.config import get_settings
 from app.database import connect, prepare_database
 from app.files import add_file, delete_file, media_path, progress_key
 from app.gemini import Gemini, ModelRejected, ModelUnavailable, RateLimited
+from app.key import KeyProblem, current_key, remove_key, save_key
 from app.mcp_server import create_mcp, mcp_app
 from app.media import MediaError
 
@@ -99,6 +101,12 @@ async def chat_error(_: Request, error: ChatError) -> JSONResponse:
     return JSONResponse({"detail": message}, status_code=status)
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    details = [{"loc": item["loc"], "msg": item["msg"]} for item in error.errors()]
+    return JSONResponse(jsonable_encoder({"detail": details}), status_code=422)
+
+
 async def _is_up(name: str, ping) -> bool:
     try:
         async with asyncio.timeout(HEALTH_TIMEOUT_SECONDS):
@@ -123,6 +131,30 @@ async def health(request: Request) -> JSONResponse:
     )
 
 
+class NewKey(BaseModel):
+    key: SecretStr
+
+
+@app.get("/key")
+async def key_status(request: Request) -> dict:
+    return {"source": current_key(request.app.state.settings)[1]}
+
+
+@app.put("/key")
+async def set_key(request: Request, body: NewKey) -> dict:
+    try:
+        await save_key(request.app.state.settings, body.key.get_secret_value())
+    except KeyProblem as problem:
+        raise HTTPException(problem.status, str(problem)) from None
+    return await key_status(request)
+
+
+@app.delete("/key")
+async def forget_key(request: Request) -> dict:
+    remove_key(request.app.state.settings)
+    return await key_status(request)
+
+
 def _public(file: dict, progress: str | None = None) -> dict:
     fields = (
         "name", "kind", "size", "duration", "status", "error", "summary", "warnings",
@@ -137,6 +169,8 @@ def _public(file: dict, progress: str | None = None) -> dict:
 @app.post("/files")
 async def upload_files(request: Request, files: list[UploadFile]) -> list[dict]:
     state = request.app.state
+    if not current_key(state.settings)[0]:
+        raise HTTPException(409, "Add your Gemini API key first.")
     results = []
     for upload in files:
         try:

@@ -13,6 +13,7 @@ type Props = {
   excluded: Set<string>;
   notices: string[];
   uploading: boolean;
+  locked: boolean;
   openId?: string;
   onUpload: (files: File[]) => void;
   onToggle: (id: string) => void;
@@ -42,10 +43,10 @@ export function Library(props: Props) {
           setDragging(false);
           props.onUpload([...event.dataTransfer.files]);
         }}
-        disabled={props.uploading}
+        disabled={props.uploading || props.locked}
       >
         <strong>{props.uploading ? "Adding files…" : "Add files"}</strong>
-        <span>Choose or drop images, videos and audio</span>
+        <span>{props.locked ? "Add your Gemini key first" : "Choose or drop images, videos and audio"}</span>
       </button>
       <input
         ref={input}

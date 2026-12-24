@@ -63,6 +63,7 @@ def answer_from(containing: str, text: str = "It is there"):
 class FakeGemini:
     def __init__(self):
         self.all_calls: list[Call] = []
+        self.good_keys: set[str] = set()
         self.reset()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self.server.daemon_threads = True
@@ -76,6 +77,7 @@ class FakeGemini:
         self.speech = "people talk about the weather"
         self.picture = "a plain coloured picture"
         self.media = None
+        self.keys: list[str] = []
 
     def of(self, kind: str) -> list[Call]:
         return [call for call in self.calls if call.kind == kind]
@@ -105,7 +107,16 @@ class FakeGemini:
             def log_message(self, *_):
                 pass
 
+            def do_GET(self):
+                key = self.headers["x-goog-api-key"]
+                if key in fake.good_keys:
+                    self._send(200, {"name": self.path.split("/v1beta/")[-1]})
+                else:
+                    error = {"code": 400, "message": f"bad key {key}", "status": "INVALID"}
+                    self._send(400, {"error": error})
+
             def do_POST(self):
+                fake.keys.append(self.headers["x-goog-api-key"])
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 call = _read_call(self.path, body)
                 fake.calls.append(call)
