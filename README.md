@@ -9,6 +9,8 @@ Pick images, videos and audio files on your computer, ask questions about them, 
 - Files and chats stay on your computer and survive a restart
 - Other AI tools can use it through MCP
 
+**[Evals](#evals-accuracy-and-speed): 19 of 19 passed, median reply 1.1 seconds** | [Architecture](#how-it-works) | [Tests](#tests) | [Decisions](DECISIONS.md)
+
 ## Run it
 
 You need Docker and a [Gemini API key](https://aistudio.google.com/apikey).
@@ -21,7 +23,9 @@ Open http://localhost:3000, paste your key and add some files. The first start d
 
 **What happens to your key:** it is checked with Google, then kept in an in-memory volume shared by the API and the worker. The app never writes it to disk or logs, never sends it back to the browser, and sends it only to Google. You may need to paste it again after a restart. To keep a key across restarts, copy `.env.example` to `.env` and put it there instead. Git ignores that file.
 
-## Does it work? Accuracy and speed
+## Evals: accuracy and speed
+
+The evals ask the running app real questions about sample files and score every answer. **Latest run: 19 of 19 passed, median reply time 1.1 seconds.**
 
 Four small sample files are in [`eval/samples`](eval/samples):
 
