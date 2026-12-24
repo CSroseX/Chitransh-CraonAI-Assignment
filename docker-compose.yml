@@ -1,0 +1,82 @@
+# Chitransh -CraonAI- Assignment
+name: media-assistant
+
+x-backend: &backend
+  build: ./backend
+  image: media-assistant-backend
+  env_file: .env
+  environment:
+    MONGODB_URL: mongodb://mongo:27017/?directConnection=true
+    REDIS_URL: redis://redis:6379/0
+  volumes:
+    - media-data:/data
+  depends_on:
+    mongo:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  eval:
+    image: media-assistant-backend
+    profiles: [eval]
+    environment:
+      API_URL: http://api:8000
+    volumes:
+      - ./eval:/eval
+    user: root
+    command: ["python", "/eval/run.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  mongo:
+    image: mongodb/mongodb-atlas-local:8.3.2
+    hostname: mongo
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+      - mongo-search:/data/mongot
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  media-data:
+  mongo-data:
+  mongo-config:
+  mongo-search:
+  redis-data:

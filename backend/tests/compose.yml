@@ -1,0 +1,30 @@
+# Chitransh -CraonAI- Assignment
+name: media-assistant-tests
+
+services:
+  tests:
+    image: media-assistant-backend
+    user: root
+    working_dir: /work
+    command: ["uv", "run", "--locked", "--group", "dev", "pytest", "tests"]
+    volumes:
+      - ..:/work:ro
+      - uv-cache:/root/.cache/uv
+    environment:
+      PYTHONPATH: /work
+      PYTHONDONTWRITEBYTECODE: "1"
+      UV_PROJECT_ENVIRONMENT: /srv/.venv
+      PYTEST_ADDOPTS: "-p no:cacheprovider"
+      MONGODB_URL: mongodb://mongo:27017/?directConnection=true
+      REDIS_URL: redis://redis:6379/9
+    extra_hosts:
+      - "generativelanguage.googleapis.com:127.0.0.1"
+    networks: [app]
+
+networks:
+  app:
+    name: media-assistant_default
+    external: true
+
+volumes:
+  uv-cache:

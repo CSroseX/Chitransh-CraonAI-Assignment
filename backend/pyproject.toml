@@ -1,0 +1,29 @@
+[project]
+name = "media-assistant"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "google-genai",
+    "httpx2",
+    "langgraph",
+    "langgraph-checkpoint-mongodb",
+    "mcp",
+    "pydantic-settings",
+    "pymongo",
+    "python-multipart",
+    "redis",
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
